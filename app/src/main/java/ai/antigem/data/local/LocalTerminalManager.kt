@@ -151,9 +151,11 @@ class LocalPtySession(
         internal fun prepareRuntime(context: Context, termux: Boolean) {
             LocalEnvironmentManager.ensureZshDefaults(context)
             if (!termux) return
-            LocalEnvironmentManager.ensureGlibcEnvironment(context)
-            LocalEnvironmentManager.ensureClaudeWrapper(context)
-            LocalEnvironmentManager.ensureOpenCodeWrapper(context)
+            if (ai.antigem.BuildConfig.TARGET_ABI != "arm32") {
+                LocalEnvironmentManager.ensureGlibcEnvironment(context)
+                LocalEnvironmentManager.ensureClaudeWrapper(context)
+                LocalEnvironmentManager.ensureOpenCodeWrapper(context)
+            }
             ai.antigem.data.adb.DeviceAccess.ensureTerminalCommands(context)
             LocalEnvironmentManager.ensureTermuxApiDispatcher(context)
             TermuxRelocation.ensurePackageHooks(context)
