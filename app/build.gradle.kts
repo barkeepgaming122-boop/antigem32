@@ -414,15 +414,15 @@ val buildAgyIdeBridge = tasks.register<Exec>("buildAgyIdeBridge") {
   environment("GOOS", "android")
   environment("GOARCH", if (isX86) "amd64" else if (isArm32) "arm" else "arm64")
   if (isArm32) environment("GOARM", "7")
-  if (isX86) {
-    // Go links android/amd64 only through cgo (android/arm64 links on its own): the NDK's clang does it, from
-    // ANDROID_NDK_HOME (set on GitHub's runners) or the newest NDK in the SDK
+  if (isX86 || isArm32) {
+    // Android/amd64 and Android/arm require cgo and the matching NDK cross-compiler.
     val host = if (System.getProperty("os.name").startsWith("Mac")) "darwin-x86_64" else "linux-x86_64"
     val sdkDir = androidComponents.sdkComponents.sdkDirectory.get().asFile
     val ndkRoots = listOfNotNull(System.getenv("ANDROID_NDK_HOME"), System.getenv("ANDROID_NDK_LATEST_HOME")).map(::File) +
       (sdkDir.resolve("ndk").listFiles()?.sortedByDescending { it.name } ?: emptyList())
-    val clang = ndkRoots.map { File(it, "toolchains/llvm/prebuilt/$host/bin/x86_64-linux-android24-clang") }.firstOrNull { it.exists() }
-      ?: throw GradleException("The x86_64 build needs the Android NDK (Go links the bridge with its clang): install one in $sdkDir/ndk or set ANDROID_NDK_HOME")
+    val compiler = if (isArm32) "armv7a-linux-androideabi24-clang" else "x86_64-linux-android24-clang"
+    val clang = ndkRoots.map { File(it, "toolchains/llvm/prebuilt/$host/bin/$compiler") }.firstOrNull { it.exists() }
+      ?: throw GradleException("The Android ${if (isArm32) "ARMv7" else "x86_64"} build needs the Android NDK clang compiler under $sdkDir/ndk or set ANDROID_NDK_HOME")
     environment("CGO_ENABLED", "1")
     environment("CC", clang.absolutePath)
   } else {
@@ -489,15 +489,17 @@ val buildNetcap = tasks.register<Exec>("buildNetcap") {
 
   workingDir = sourceDir.asFile
   environment("GOOS", "android")
-  environment("GOARCH", if (isX86) "amd64" else "arm64")
-  if (isX86) {
-    // android/amd64 links only through cgo, with the NDK's clang (the same as the bridge)
+  environment("GOARCH", if (isX86) "amd64" else if (isArm32) "arm" else "arm64")
+  if (isArm32) environment("GOARM", "7")
+  if (isX86 || isArm32) {
+    // Android/amd64 and Android/arm require cgo and the matching NDK cross-compiler.
     val host = if (System.getProperty("os.name").startsWith("Mac")) "darwin-x86_64" else "linux-x86_64"
     val sdkDir = androidComponents.sdkComponents.sdkDirectory.get().asFile
     val ndkRoots = listOfNotNull(System.getenv("ANDROID_NDK_HOME"), System.getenv("ANDROID_NDK_LATEST_HOME")).map(::File) +
       (sdkDir.resolve("ndk").listFiles()?.sortedByDescending { it.name } ?: emptyList())
-    val clang = ndkRoots.map { File(it, "toolchains/llvm/prebuilt/$host/bin/x86_64-linux-android24-clang") }.firstOrNull { it.exists() }
-      ?: throw GradleException("The x86_64 build needs the Android NDK (Go links netcap with its clang): install one in $sdkDir/ndk or set ANDROID_NDK_HOME")
+    val compiler = if (isArm32) "armv7a-linux-androideabi24-clang" else "x86_64-linux-android24-clang"
+    val clang = ndkRoots.map { File(it, "toolchains/llvm/prebuilt/$host/bin/$compiler") }.firstOrNull { it.exists() }
+      ?: throw GradleException("The Android ${if (isArm32) "ARMv7" else "x86_64"} build needs the Android NDK clang compiler under $sdkDir/ndk or set ANDROID_NDK_HOME")
     environment("CGO_ENABLED", "1")
     environment("CC", clang.absolutePath)
   } else {
