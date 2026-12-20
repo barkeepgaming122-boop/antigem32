@@ -31,6 +31,10 @@ jobs:
           unzip -q "$RUNNER_TEMP/android-ndk.zip" -d "$RUNNER_TEMP"
           echo "ANDROID_NDK_ROOT=$RUNNER_TEMP/android-ndk-r27d" >> "$GITHUB_ENV"
 
+      - name: Prepare bridge version metadata
+        working-directory: agy_ide_bridge
+        run: cp ../version.json pkg/buildinfo/version.json
+
       - name: Build Android ARMv7 bridge
         working-directory: agy_ide_bridge
         env:
