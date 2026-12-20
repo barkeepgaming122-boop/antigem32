@@ -412,7 +412,8 @@ val buildAgyIdeBridge = tasks.register<Exec>("buildAgyIdeBridge") {
 
   workingDir = bridgeSourceDir.asFile
   environment("GOOS", "android")
-  environment("GOARCH", if (isX86) "amd64" else "arm64")
+  environment("GOARCH", if (isX86) "amd64" else if (isArm32) "arm" else "arm64")
+  if (isArm32) environment("GOARM", "7")
   if (isX86) {
     // Go links android/amd64 only through cgo (android/arm64 links on its own): the NDK's clang does it, from
     // ANDROID_NDK_HOME (set on GitHub's runners) or the newest NDK in the SDK
