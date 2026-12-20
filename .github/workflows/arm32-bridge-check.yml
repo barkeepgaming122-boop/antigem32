@@ -1,0 +1,46 @@
+name: ARMv7 bridge compile check
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - arm32-development
+    paths:
+      - 'agy_ide_bridge/**'
+      - '.github/workflows/arm32-bridge-check.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-armv7-bridge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960
+
+      - name: Set up Go
+        uses: actions/setup-go@40f1582
+        with:
+          go-version-file: agy_ide_bridge/go.mod
+
+      - name: Build Android ARMv7 bridge
+        working-directory: agy_ide_bridge
+        env:
+          CGO_ENABLED: '0'
+          GOOS: android
+          GOARCH: arm
+          GOARM: '7'
+        run: go build -trimpath -ldflags="-s -w" -o agy_ide_bridge_android_armv7 ./main.go
+
+      - name: Verify binary architecture
+        run: |
+          file agy_ide_bridge/agy_ide_bridge_android_armv7
+          readelf -h agy_ide_bridge/agy_ide_bridge_android_armv7 | grep -E 'Class:|Machine:'
+
+      - name: Upload ARMv7 bridge
+        uses: actions/upload-artifact@ea8a6e2
+        with:
+          name: agy-ide-bridge-android-armv7
+          path: agy_ide_bridge/agy_ide_bridge_android_armv7
+          if-no-files-found: error
