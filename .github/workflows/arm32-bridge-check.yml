@@ -23,14 +23,21 @@ jobs:
         uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
         with:
           go-version-file: agy_ide_bridge/go.mod
+          cache: false
+
+      - name: Install Android NDK
+        run: |
+          sdkmanager --install "ndk;27.2.12479018"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
 
       - name: Build Android ARMv7 bridge
         working-directory: agy_ide_bridge
         env:
-          CGO_ENABLED: '0'
+          CGO_ENABLED: '1'
           GOOS: android
           GOARCH: arm
           GOARM: '7'
+          CC: \${{ env.ANDROID_NDK_ROOT }}/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi24-clang
         run: go build -trimpath -ldflags="-s -w" -o agy_ide_bridge_android_armv7 ./main.go
 
       - name: Verify binary architecture
