@@ -27,8 +27,9 @@ jobs:
 
       - name: Install Android NDK
         run: |
-          sdkmanager --install "ndk;27.2.12479018"
-          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          curl -L --fail --retry 3 -o "$RUNNER_TEMP/android-ndk.zip" https://dl.google.com/android/repository/android-ndk-r27d-linux.zip
+          unzip -q "$RUNNER_TEMP/android-ndk.zip" -d "$RUNNER_TEMP"
+          echo "ANDROID_NDK_ROOT=$RUNNER_TEMP/android-ndk-r27d" >> "$GITHUB_ENV"
 
       - name: Build Android ARMv7 bridge
         working-directory: agy_ide_bridge
@@ -37,7 +38,7 @@ jobs:
           GOOS: android
           GOARCH: arm
           GOARM: '7'
-          CC: \${{ env.ANDROID_NDK_ROOT }}/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi24-clang
+          CC: ${{ runner.temp }}/android-ndk-r27d/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi24-clang
         run: go build -trimpath -ldflags="-s -w" -o agy_ide_bridge_android_armv7 ./main.go
 
       - name: Verify binary architecture
