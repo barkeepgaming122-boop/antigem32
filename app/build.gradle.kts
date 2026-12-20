@@ -445,7 +445,8 @@ val buildAgyIdeBridgeLinux = tasks.register<Exec>("buildAgyIdeBridgeLinux") {
 
   workingDir = bridgeSourceDir.asFile
   environment("GOOS", "linux")
-  environment("GOARCH", if (isX86) "amd64" else "arm64")
+  environment("GOARCH", when { isX86 -> "amd64"; isArm32 -> "arm"; else -> "arm64" })
+  if (isArm32) environment("GOARM", "7")
   environment("CGO_ENABLED", "0")
   commandLine("go", "build", "-ldflags=-s -w", "-o", rawFile.absolutePath, "main.go")
 }
