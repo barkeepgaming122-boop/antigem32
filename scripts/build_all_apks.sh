@@ -3,7 +3,7 @@ set -euo pipefail
 
 # -----------------------------------------------------------------------------
 # AntiGem APK Build & Output Packager
-# Builds the app (ai.antigem). --x86_64 builds the x86_64 APK instead of the arm64 one (gradle -Pabi=x86_64);
+# Builds the app (ai.antigem). --x86_64 builds x86_64; --arm32 builds the 32-bit ARMv7 APK (gradle -Pabi=x86_64);
 # --chroot builds the arm64 APK with the Ubuntu chroot's Linux bridge (gradle -Pchroot=true). The normal arm64 release
 # leaves that bridge out; the x86_64 APK always has it. Debug builds have it unless gradle -Pchroot=false.
 # -----------------------------------------------------------------------------
@@ -19,6 +19,7 @@ for arg in "$@"; do
     case "$arg" in
         --release|-r) MODE="release" ;;
         --x86_64) ABI="x86_64" ;;
+        --arm32) ABI="arm32" ;;
         --chroot) CHROOT="true" ;;
     esac
 done
@@ -31,6 +32,10 @@ if [[ "${ABI}" == "x86_64" ]]; then
     SUFFIX="-x86_64"
     ARCHIVE="antiGem-x86_64"
     BRIDGE_ARCH="amd64"
+elif [[ "${ABI}" == "arm32" ]]; then
+    SUFFIX="-arm32"
+    ARCHIVE="antiGem-arm32"
+    BRIDGE_ARCH="arm"
 elif [[ "${CHROOT}" == "true" ]]; then
     SUFFIX="-chroot"
     ARCHIVE="antiGem-chroot"
