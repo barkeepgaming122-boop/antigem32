@@ -46,7 +46,7 @@ jobs:
       - name: Build ARMv7 debug APK
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleDebug -Pabi=arm32 -Pnetcap=download --stacktrace
+          ./gradlew :app:assembleDebug -Pabi=arm32 -Pnetcap=bundle --stacktrace
 
       - name: Upload ARM32 APK
         uses: actions/upload-artifact@v4
