@@ -74,21 +74,22 @@ object LocalEnvironmentManager {
 
     /** The full rootfs is per CPU: arm64 (GitHub + Hugging Face) and x86_64 (GitHub only for now), both in rootfs-v2. */
     private val IS_X86_64: Boolean = ai.antigem.BuildConfig.TARGET_ABI == "x86_64"
+    private val IS_ARM32: Boolean = ai.antigem.BuildConfig.TARGET_ABI == "arm32"
     const val HARDCODED_ROOTFS_TAG = "rootfs-v2"
-    val HARDCODED_ROOTFS_ASSET: String = if (IS_X86_64) "bootrapz_x86_64_2026-11-20.zip" else "bootrapz_2026-11-19.zip"
-    val HARDCODED_ROOTFS_URL: String = "https://github.com/antigem/antigem/releases/download/$HARDCODED_ROOTFS_TAG/$HARDCODED_ROOTFS_ASSET"
-    val HARDCODED_ROOTFS_SIZE_BYTES: Long = if (IS_X86_64) 419_473_812L else 400_054_861L
+    val HARDCODED_ROOTFS_ASSET: String = if (IS_X86_64) "bootrapz_x86_64_2026-11-20.zip" else if (IS_ARM32) "" else "bootrapz_2026-11-19.zip"
+    val HARDCODED_ROOTFS_URL: String = if (IS_ARM32) "" else "https://github.com/antigem/antigem/releases/download/$HARDCODED_ROOTFS_TAG/$HARDCODED_ROOTFS_ASSET"
+    val HARDCODED_ROOTFS_SIZE_BYTES: Long = if (IS_X86_64) 419_473_812L else if (IS_ARM32) 0L else 400_054_861L
     /**
      * sha256 of [HARDCODED_ROOTFS_ASSET] (GitHub's digest of the release asset; the Hugging Face copy is the same file).
      * A download that differs is refused: TLS alone would trust whoever controls either account.
      */
     val HARDCODED_ROOTFS_SHA256: String =
         if (IS_X86_64) "efa5a6a098548444e7bc33e5e78bafa4389c27e923a4b9546c7ed5f119890e3b"
-        else "1fbf9c908375184a8c33c1ea6defbe9f74291488efee74f2760a08604a6f354b"
+        else if (IS_ARM32) "" else "1fbf9c908375184a8c33c1ea6defbe9f74291488efee74f2760a08604a6f354b"
     /** The download size the installers show for "Full environment". */
-    val ROOTFS_SIZE_LABEL: String = if (IS_X86_64) "~400 MB" else "~350 MB"
+    val ROOTFS_SIZE_LABEL: String = if (IS_X86_64) "~400 MB" else if (IS_ARM32) "Not available for ARM32" else "~350 MB"
     /** The mirrors that host this CPU's rootfs: the x86_64 one is only on GitHub. */
-    val ROOTFS_MIRRORS: List<RootfsMirror> = if (IS_X86_64) listOf(RootfsMirror.GITHUB) else RootfsMirror.values().toList()
+    val ROOTFS_MIRRORS: List<RootfsMirror> = if (IS_ARM32 || IS_X86_64) listOf(RootfsMirror.GITHUB) else RootfsMirror.values().toList()
     const val HUGGINGFACE_ROOTFS_URL = "https://huggingface.co/datasets/santoshkurmi/rootfs-v2/resolve/main/bootrapz_2026-11-19.zip"
     // pages where the user can download the same zip by hand (then install it with "From a ZIP file")
     const val GITHUB_ROOTFS_PAGE = "https://github.com/antigem/antigem/releases/tag/rootfs-v2"
@@ -659,11 +660,11 @@ object LocalEnvironmentManager {
     }
 
     /** A 32-bit-only phone (no 64-bit ABI): the local Linux environment cannot run on it. */
-    fun isUnsupported32BitDevice(): Boolean = Build.SUPPORTED_64_BIT_ABIS.isNullOrEmpty()
+    fun isUnsupported32BitDevice(): Boolean = Build.SUPPORTED_64_BIT_ABIS.isNullOrEmpty() && ai.antigem.BuildConfig.TARGET_ABI != "arm32"
 
     /** The bundled glibc's loader, for the CPU this APK was built for (Gradle `-Pabi`, see app/build.gradle.kts). */
     val GLIBC_LOADER: String =
-        if (ai.antigem.BuildConfig.TARGET_ABI == "x86_64") "ld-linux-x86-64.so.2" else "ld-linux-aarch64.so.1"
+        when (ai.antigem.BuildConfig.TARGET_ABI) { "x86_64" -> "ld-linux-x86-64.so.2"; "arm32" -> "ld-linux-armhf.so.3"; else -> "ld-linux-aarch64.so.1" }
 
     /**
      * x86_64 only, in the same bundle: Android's x86_64 seccomp filter blocks syscalls glibc programs use there (access,
@@ -759,6 +760,14 @@ object LocalEnvironmentManager {
     }
 
     suspend fun discoverBootstrapPackage(context: Context): DiscoveredPackageInfo? = withContext(Dispatchers.IO) {
+        if (IS_ARM32) {
+            val info = DiscoveredPackageInfo(
+                url = "", releaseTag = "Termux bootstrap", assetName = "bootstrap-arm.zip",
+                arch = "arm", sizeBytes = 32_432_240L, sizeFormatted = "~31 MB", packageName = context.packageName
+            )
+            _installerState.value = LocalInstallerState.AwaitingConfirmation(info)
+            return@withContext info
+        }
         val info = DiscoveredPackageInfo(
             url = HARDCODED_ROOTFS_URL,
             releaseTag = HARDCODED_ROOTFS_TAG,
@@ -865,7 +874,7 @@ object LocalEnvironmentManager {
         authPreferences: AuthPreferences,
         requestedSource: BootstrapSource = BootstrapSource.Auto
     ): Boolean = withContext(Dispatchers.IO) {
-        val source = requestedSource
+        val source = if (IS_ARM32 && requestedSource is BootstrapSource.Auto) BootstrapSource.BaseMinimum else requestedSource
         val appContext = context.applicationContext
         val prefixDir = getPrefixDir(appContext)
         val binDir = getBinDir(appContext)
@@ -2071,6 +2080,10 @@ object LocalEnvironmentManager {
     }
 
     fun ensureGlibcEnvironment(context: Context): Boolean {
+        if (IS_ARM32) {
+            log("ARM32 uses the Android/Bionic Termux bootstrap; no ARM32 glibc runtime is bundled yet.")
+            return false
+        }
         val authPrefs = AuthPreferences(context)
         if (authPrefs.isChrootModeSync()) return true
         val prefixDir = getPrefixDir(context)
