@@ -109,8 +109,9 @@ plugins {
 // Intel/AMD Chromebooks). The local environment has to match it: the bridge (GOARCH), the bundled glibc
 // (src/abi/<abi>/assets) and the native libraries packaged.
 val targetAbi = (findProperty("abi") as String?)?.trim()?.ifEmpty { null } ?: "arm64"
-require(targetAbi == "arm64" || targetAbi == "x86_64") { "-Pabi must be arm64 or x86_64, not $targetAbi" }
+require(targetAbi == "arm64" || targetAbi == "x86_64" || targetAbi == "arm32") { "-Pabi must be arm64, arm32, or x86_64, not $targetAbi" }
 val isX86 = targetAbi == "x86_64"
+val isArm32 = targetAbi == "arm32"
 
 // The rooted Ubuntu chroot runs a Linux build of the bridge (~4 MB), so the normal arm64 release leaves it out and the
 // chroot one carries it: `-Pchroot=true` (AntiGem-v<version>-chroot.apk). The x86_64 APK always has it (there is one
@@ -118,11 +119,11 @@ val isX86 = targetAbi == "x86_64"
 // builds too (to see the normal build's "Get the chroot build" page).
 val chrootProp = (findProperty("chroot") as String?)?.trim()?.lowercase()?.ifEmpty { null }
 require(chrootProp == null || chrootProp == "true" || chrootProp == "false") { "-Pchroot must be true or false, not $chrootProp" }
-fun hasChroot(buildType: String): Boolean = isX86 || when (chrootProp) {
+fun hasChroot(buildType: String): Boolean = isX86 || (!isArm32 && when (chrootProp) {
     "true" -> true
     "false" -> false
     else -> buildType == "debug"
-}
+})
 // The Network Interceptor engine (../netcap, Go, ~7.5 MB) is downloaded by the app the first time it is used, so most
 // users never carry it. netcap/release.json has its version; the release workflow (scripts/netcap_release/netcap_release.sh
 // ci) publishes netcap-v<version> when it's new and writes the SHA-256 of the published files into the file before the
@@ -141,7 +142,7 @@ val netcapPin: Map<*, *> = rootProject.file("netcap/release.json").let { f ->
     StrictJson.parse(f.readText()) as? Map<*, *> ?: throw GradleException("netcap/release.json must be one JSON object")
 }
 val netcapVersion = netcapPin["version"] as? String ?: throw GradleException("netcap/release.json needs \"version\"")
-val netcapArch = if (isX86) "amd64" else "arm64"
+val netcapArch = if (isX86) "amd64" else if (isArm32) "arm" else "arm64"
 // the pinned file of this APK's CPU: only builds that download the engine need it (checkNetcapPin)
 val netcapAsset = (netcapPin["assets"] as? Map<*, *>)?.get(netcapArch) as? Map<*, *>
 val netcapSha256 = netcapAsset?.get("sha256") as? String
@@ -151,6 +152,7 @@ val netcapUrl = "https://github.com/antigem/antigem/releases/download/netcap-v$n
 // the APK's name suffix in a release: the in-app updater downloads the file of its own kind
 val apkSuffix = when {
     isX86 -> "-x86_64"
+    isArm32 -> "-arm32"
     chrootProp == "true" -> "-chroot"
     else -> ""
 }
@@ -169,7 +171,7 @@ android {
         // The arm64 build's local environment (glibc, proot, IDE bridge, bootstrap) is arm64 only, but armeabi-v7a is
         // kept so 32-bit ARM phones can install the app and use server mode (bridge on a PC); x86/x86_64 copies of
         // dependency libraries stay out of it. The x86_64 build has only x86_64 ones.
-        ndk { abiFilters += if (isX86) listOf("x86_64") else listOf("arm64-v8a", "armeabi-v7a") }
+        ndk { abiFilters += when { isX86 -> listOf("x86_64"); isArm32 -> listOf("armeabi-v7a"); else -> listOf("arm64-v8a", "armeabi-v7a") } }
         // "arm64" or "x86_64": picks the glibc loader and the bundled glibc at run time
         buildConfigField("String", "TARGET_ABI", "\"$targetAbi\"")
         // "", "-chroot" or "-x86_64": the release file the in-app updater downloads (AntiGem-v<version><suffix>.apk)
