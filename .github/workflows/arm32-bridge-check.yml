@@ -17,10 +17,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
       - name: Set up Go
-        uses: actions/setup-go@40f1582
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
         with:
           go-version-file: agy_ide_bridge/go.mod
 
@@ -39,7 +39,7 @@ jobs:
           readelf -h agy_ide_bridge/agy_ide_bridge_android_armv7 | grep -E 'Class:|Machine:'
 
       - name: Upload ARMv7 bridge
-        uses: actions/upload-artifact@ea8a6e2
+        uses: actions/upload-artifact@v4
         with:
           name: agy-ide-bridge-android-armv7
           path: agy_ide_bridge/agy_ide_bridge_android_armv7
